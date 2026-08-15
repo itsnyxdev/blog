@@ -10,6 +10,9 @@ const withNextra = nextra({
 });
 
 const nextConfig: NextConfig = {
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com", pathname: "/**" }],
+  },
   turbopack: {
     // Nextra force-adds `transpilePackages: ["shiki", "ts-morph"]` under
     // Turbopack (server/index.js:117), which pulls every `@shikijs/langs`
