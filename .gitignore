@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+.idea
+
+# machine-local Claude Code state (the plan under .claude/plan/ is tracked).
+# settings.json is ignored too: its statusLine points at an absolute
+# plugin-cache path that only resolves on this machine.
+.claude/settings.json
+.claude/settings.local.json
