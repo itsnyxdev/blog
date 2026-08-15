@@ -1,7 +1,7 @@
 # Plan — Minimal Persian (RTL) Blog: Next.js + Nextra + Cloudflare Workers
 
 **Date:** 2026-08-15
-**Status:** planned, not implemented
+**Status:** M0–M3 and M5 done; M4 done except step 7 (the public deploy), which needs open question 1 answered
 **Scope:** one listing page (all posts) + one post detail template. No comments, auth, CMS, tags, pagination, search.
 
 ## Decisions locked with user
@@ -49,8 +49,9 @@ blog/
 ├─ app/
 │  ├─ layout.tsx                  # <html lang="fa" dir="rtl">, font, theme shell
 │  ├─ page.tsx                    # listing — React, not MDX
+│  ├─ not-found.tsx               # Persian 404; also every unmatched URL
 │  ├─ globals.css
-│  ├─ favicon.ico
+│  ├─ icon.svg                    # «ن» mark, paths only (replaces favicon.ico)
 │  └─ posts/
 │     └─ [...mdxPath]/page.tsx    # post detail (required catch-all, not optional)
 ├─ components/
@@ -61,7 +62,9 @@ blog/
 │  ├─ hello-world.mdx
 │  └─ chegune-nevesht.mdx
 ├─ lib/
-│  └─ date.ts                     # Jalali formatter
+│  ├─ date.ts                     # Jalali formatter
+│  ├─ site.ts                     # name/description/locale, shared metadata + chrome
+│  └─ shiki-runtime-stub.mjs      # bundler-only alias, see 5.7
 ├─ mdx-components.tsx             # root; overrides theme `wrapper`
 ├─ next.config.ts
 ├─ open-next.config.ts
@@ -218,11 +221,13 @@ Cost: a Worker + bundle-size exposure (5.7) for a 100%-static site. Benefit: ISR
 6. Local `preview` (runs on workerd — where Intl/bundle problems surface, not in `next dev`). -> **done, all green on workerd:** `/` 200, both posts 200, unknown route 404; `dir="rtl"` present; Jalali dates with Persian digits (`۲۴ مرداد ۱۴۰۵`), reading time `۱ دقیقه مطالعه`; shiki spans present; `<code dir="ltr">`; no English "Back"; `_headers` applied (`Cache-Control: public,max-age=31536000,immutable` on `/_next/static/*`); Vazirmatn woff2 served (34 KB).
 7. Deploy to `*.workers.dev`, verify both routes + fonts + dark mode on real edge. -> **not run.** `wrangler whoami` shows an authenticated account, so this is one `npm run deploy` away; held back because it publishes a public URL and picks the permanent Worker name. Open question 1 still unanswered.
 
-### M5 — Polish
+### M5 — Polish — **DONE 2026-08-15**
 
-1. `metadata` in `app/layout.tsx`: Persian `title.template`, description, `openGraph.locale: 'fa_IR'`.
-2. Favicon, `not-found.tsx` in Persian.
-3. `npm run lint` clean, `npm run build` clean, commit.
+1. `metadata` in `app/layout.tsx`: Persian `title.template`, description, `openGraph.locale: 'fa_IR'`. -> **done.** `title: { default: 'نیکس', template: '%s — نیکس' }` (a `default` is mandatory with a template, and the template only reaches *child* segments — so `/` renders `نیکس` and a post renders `سلام دنیا — نیکس`). `openGraph` gets `type: 'website'`, `locale`, `siteName`, `title`, `description`. No `metadataBase`/`og:url`/`og:image` — those need an absolute origin, and open question 1 is still open; a relative URL without `metadataBase` is a build error, so they stay out until the domain is picked.
+   Also found and fixed beyond the step: a child `openGraph` **replaces** the parent's wholesale, so every post was emitting the site-level `og:title` + `og:type: website`. `app/posts/[...mdxPath]/page.tsx` now extends Nextra's metadata with a per-post `openGraph` (`type: 'article'`, frontmatter title/description, `publishedTime: date`) and restates `siteName`/`locale`. `description` needs `?? undefined` — Next types it nullable, `openGraph.description` doesn't.
+   Strings that appear in both metadata and chrome moved to `lib/site.ts` (`SITE_NAME`, `SITE_DESCRIPTION`, `SITE_LOCALE`), consumed by the layout, header, footer and post route.
+2. Favicon, `not-found.tsx` in Persian. -> **done.** `app/icon.svg` (32×32 rounded square, Persian «ن» drawn as an arc + dot — *paths, not text*, since an SVG favicon has no font guarantee); the default create-next-app `app/favicon.ico` and the five unused `public/*.svg` template assets are deleted. `app/not-found.tsx` renders inside the root layout, so it inherits `dir="rtl"` + Vazirmatn; root `not-found` also catches every unmatched URL, so no experimental `global-not-found.js` is needed. A `metadata` export there would be ignored (only `global-not-found` honours one), so the tab title stays the layout default; Next injects `robots: noindex` itself.
+3. `npm run lint` clean, `npm run build` clean, commit. -> **done.** Build prerenders 6 routes (`/`, `/_not-found`, `/icon.svg`, both posts). Verified in the prerendered HTML: post `<title>` suffix, per-post `og:*`/`article:published_time`, `<link rel="icon" type="image/svg+xml">`. Re-checked on workerd (`wrangler dev` against the OpenNext build): `/` 200, post 200, `/icon.svg` 200 `image/svg+xml`, unknown route **404** with the Persian body (`خطای ۴۰۴`, `صفحه پیدا نشد`, `dir="rtl"`). Bundle 1461 KiB gzip — still well under the 3072 KiB free-plan cap.
 
 ---
 

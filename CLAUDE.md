@@ -37,6 +37,17 @@ Layout of the moving parts:
 - `mdx-components.tsx` at the root overrides the theme's `wrapper` wholesale. The theme's version renders `<Meta>` -> `<GoBack>` with a hardcoded English `"Back"` and a `toDateString()` date, neither overridable.
 - Own `components/` replace the untranslatable theme parts: `site-header.tsx` (the theme `Navbar` would render every post as a nav link), `post-card.tsx`, `post-meta.tsx`.
 - `lib/date.ts` formats Jalali dates and Persian digits via `Intl` — no date library. Frontmatter `date` stays ISO Gregorian (the theme's `isValidDate` throws otherwise); it is converted at render only, with `timeZone: "UTC"` so bare `YYYY-MM-DD` does not drift a day.
+- `lib/site.ts` holds `SITE_NAME` / `SITE_DESCRIPTION` / `SITE_LOCALE` — the strings that appear in both `metadata` and the chrome (header, footer, post `openGraph`). Change them there, not inline.
+- `app/not-found.tsx` is the Persian 404 and, being the root one, also answers every unmatched URL — no `global-not-found.js`. It renders inside the root layout, so RTL and the font come for free; a `metadata` export there would be ignored (only `global-not-found` honours one).
+- `app/icon.svg` is the favicon (Persian «ن» as arc + dot). Drawn with paths on purpose: an SVG favicon gets no font guarantee, so a text glyph would render per-browser. Default `favicon.ico` and the create-next-app `public/*.svg` assets are gone.
+
+## Metadata
+
+`app/layout.tsx` sets `title: { default, template: "%s — نیکس" }` — a `default` is mandatory alongside `template`, and the template applies only to **child** segments (so `/` shows the bare site name).
+
+A child `openGraph` object **replaces** the parent's instead of merging, so `app/posts/[...mdxPath]/page.tsx` restates `siteName`/`locale` next to its per-post `type: "article"`, title, description and `publishedTime`. Without that block, every post inherits the site-level `og:title`.
+
+No `metadataBase`, `og:url` or `og:image` yet — they need an absolute origin, and the public domain is undecided. Relative URLs in those fields without `metadataBase` are a **build error**, so add all of them together.
 
 Nextra and `nextra-theme-blog` are pinned to exact `4.6.1` on purpose — the code above depends on theme internals. Re-check them on any bump.
 

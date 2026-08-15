@@ -11,7 +11,7 @@ type BlogMDXComponents = ReturnType<typeof getThemeComponents> &
   MDXComponents & { wrapper: NonNullable<MDXComponents["wrapper"]> };
 
 /** Nextra merges frontmatter into `metadata` but only types the Next.js fields. */
-type PostMetadata = $NextraMetadata & { date?: string };
+export type PostMetadata = $NextraMetadata & { date?: string };
 
 const themeComponents = getThemeComponents() as BlogMDXComponents;
 

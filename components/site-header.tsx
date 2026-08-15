@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ThemeSwitch } from "nextra-theme-blog";
+import { SITE_NAME } from "@/lib/site";
 
 /**
  * Replaces the theme's `Navbar`, which derives its links from `getPageMap()`
@@ -12,7 +13,7 @@ export function SiteHeader() {
   return (
     <header className="not-prose mb-12 flex items-center justify-between gap-4">
       <Link href="/" className="text-xl font-bold no-underline">
-        نیکس
+        {SITE_NAME}
       </Link>
       {/* Theme component; its aria-label is a hardcoded English
           "Toggle Dark Mode" (theme-switch.js) with no prop to override. */}
