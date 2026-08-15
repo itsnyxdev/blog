@@ -1,26 +1,61 @@
-@import "tailwindcss";
+/* Layer-explicit Tailwind import: `nextra-theme-blog/style.css` already ships a
+   compiled preflight in `@layer base`, so ours is left out to avoid a second
+   one. Automatic source detection still defaults to the cwd. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* The theme mounts next-themes with `attribute: "class"`, so `dark:` has to key
+   on the `.dark` class rather than Tailwind's default `prefers-color-scheme`. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-vazirmatn);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  /* Matches nextra `Head`'s default backgroundColor, which paints <html>. */
+  --background: #fafafa;
+  --foreground: #171717;
+  /* The theme's preflight resolves `html { font-family }` through
+     `--x-default-font-family` -> `--x-font-sans`; the unprefixed `--font-sans`
+     never reaches it. Unlayered, so this beats the theme's `@layer theme`. */
+  --x-font-sans: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+}
+
+.dark {
+  --background: #111111;
+  --foreground: #ededed;
 }
 
 body {
-  background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Persian sets tighter than Latin at the same size — bump the `x:prose`
+   defaults (1rem / 1.75) on the RTL wrapper. */
+.fa-prose {
+  font-size: 1.0625rem;
+  line-height: 2;
+}
+
+/* The theme pads the bare `article` element — its own page wrapper — with
+   5rem/8rem, from an unlayered rule no utility class can outrank. Nested
+   `<article>` cards inherit it as ~208px of dead space, so reset them here
+   (also unlayered, and later in the cascade). */
+.fa-prose article {
+  padding: 0;
+}
+
+/* `dir="rtl"` cascades into code, which visually reorders operators and
+   leading/trailing punctuation. Pin code-ish elements back to LTR. */
+pre,
+code,
+kbd,
+samp {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: isolate;
 }
