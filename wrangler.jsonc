@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nyx-blog",
+  // Both paths are produced by `opennextjs-cloudflare build`; do not change
+  // them unless the build output layout changes.
+  "main": ".open-next/worker.js",
+  // Must be >= 2024-09-23 for `nodejs_compat`. The adapter warns when this is
+  // more than six months stale; kept in step with the installed workerd
+  // (1.20260811.1), since wrangler rejects a date newer than its own runtime.
+  "compatibility_date": "2026-08-11",
+  "compatibility_flags": [
+    // The Next.js server runtime needs Node.js built-ins.
+    "nodejs_compat",
+    // Routes same-zone `fetch()` back through the public internet instead of
+    // short-circuiting inside the Worker.
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  // Nextra maps MDX `![]()` to `next/image`
+  // (nextra/dist/client/mdx-components/image.js), so the optimizer is one
+  // markdown line away even though no post uses an image yet.
+  "images": {
+    "binding": "IMAGES"
+  }
+}
