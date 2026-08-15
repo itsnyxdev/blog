@@ -208,15 +208,15 @@ Cost: a Worker + bundle-size exposure (5.7) for a 100%-static site. Benefit: ISR
 4. `app/page.tsx`: `await getPageMap()` -> keep items with `frontMatter.title` -> sort `date` desc -> map to `PostCard`. Persian page heading.
 5. Add second post, confirm ordering.
 
-### M4 — Cloudflare
+### M4 — Cloudflare — **steps 1–6 DONE 2026-08-15**, step 7 (public deploy) awaiting go-ahead
 
-1. `npm i -D @opennextjs/cloudflare@1.20.2 wrangler@^4.86.0`.
-2. `open-next.config.ts` — `defineCloudflareConfig({})`. Separate root file (M0-confirmed); the CLI writes a default one if absent.
-3. `wrangler.jsonc` — name, `main`, `compatibility_date` (≥ 2024-09-23 for `nodejs_compat`), `compatibility_flags: ["nodejs_compat"]`, `assets`.
+1. `npm i -D @opennextjs/cloudflare@1.20.2 wrangler@^4.86.0`. -> **done**, except the adapter goes in `dependencies` per its docs; wrangler resolved to 4.123.0.
+2. `open-next.config.ts` — `defineCloudflareConfig({})`. Separate root file (M0-confirmed); the CLI writes a default one if absent. -> **done**, arg omitted (it is optional).
+3. `wrangler.jsonc` — name, `main`, `compatibility_date` (≥ 2024-09-23 for `nodejs_compat`), `compatibility_flags`, `assets`. -> **done.** `name: "nyx-blog"`, `compatibility_date: "2026-08-11"` (matches installed workerd 1.20260811.1; the adapter warns when the date is >6 months stale, so the docs' 2024-12-30 sample would have warned). Added `images.binding` because Nextra maps MDX images to `next/image`. Skipped `services`/`r2_buckets` — no revalidation, so no `WORKER_SELF_REFERENCE`.
 4. ~~`next.config.ts` — add `initOpenNextCloudflareForDev()` if M0 says still needed.~~ **Not needed** — no Cloudflare bindings, and it only exists to expose bindings to `next dev`.
-5. Scripts: `preview`, `deploy`, `upload`, `cf-typegen`. `.gitignore`: `.open-next`, `.wrangler`, `.dev.vars`. `public/_headers` for immutable `/_next/static/*`.
-6. Local `preview` (runs on workerd — where Intl/bundle problems surface, not in `next dev`).
-7. Deploy to `*.workers.dev`, verify both routes + fonts + dark mode on real edge.
+5. Scripts: `preview`, `deploy`, `upload`, `cf-typegen`. `.gitignore`: `.open-next`, `.wrangler`, `.dev.vars`, `cloudflare-env.d.ts`. `public/_headers` for immutable `/_next/static/*`. -> **done.** Also had to add `.open-next/**` + `.wrangler/**` to `eslint.config.mjs` — the build output made `npm run lint` report 14,075 problems in vendored code.
+6. Local `preview` (runs on workerd — where Intl/bundle problems surface, not in `next dev`). -> **done, all green on workerd:** `/` 200, both posts 200, unknown route 404; `dir="rtl"` present; Jalali dates with Persian digits (`۲۴ مرداد ۱۴۰۵`), reading time `۱ دقیقه مطالعه`; shiki spans present; `<code dir="ltr">`; no English "Back"; `_headers` applied (`Cache-Control: public,max-age=31536000,immutable` on `/_next/static/*`); Vazirmatn woff2 served (34 KB).
+7. Deploy to `*.workers.dev`, verify both routes + fonts + dark mode on real edge. -> **not run.** `wrangler whoami` shows an authenticated account, so this is one `npm run deploy` away; held back because it publishes a public URL and picks the permanent Worker name. Open question 1 still unanswered.
 
 ### M5 — Polish
 
@@ -262,7 +262,11 @@ pre, code, kbd, samp { direction: ltr; text-align: left; unicode-bidi: isolate; 
 
 Same treatment for inline Latin identifiers inside Persian sentences.
 
-**5.7 Worker bundle size.** Nextra pulls `shiki` (+ `ts-morph` on some paths) for highlighting. Free plan caps a Worker at 3 MB gzipped, paid 10 MB. Check the size `opennextjs-cloudflare build` reports. If tight: narrow highlighted languages, or `codeHighlight: false`.
+**5.7 Worker bundle size — fired in M4, mitigated.** First bundle measured **3170 KiB gzip** (`wrangler deploy --dry-run`), over the 3072 KiB free-plan cap (paid: 10 MB). The esbuild metafile (`.open-next/server-functions/default/handler.mjs.meta.json`) attributed **9.76 MB of 14.85 MB to shiki** — 7.81 MB of `@shikijs/langs` grammars alone.
+
+Cause: Nextra force-adds `transpilePackages: ["shiki", "ts-morph"]` under Turbopack (`server/index.js:117`), and `<Playground>` lazily `import()`s `server/compile.js` (`playground.js:99`), which statically imports `rehype-plugins/rehype.js`, which loads **every** bundled grammar (`Object.keys(bundledLanguages)`, minus mermaid). So the whole grammar set lands in the server chunk graph, and OpenNext bundles it into the Worker.
+
+Neither documented mitigation was needed. Highlighting runs at build time inside the MDX loader, which resolves `shiki` through Node — not through the bundler — so aliasing `shiki` to `lib/shiki-runtime-stub.mjs` in `turbopack.resolveAlias` strips it from the Worker while keeping highlighted HTML and all languages. Nextra merges the alias map (`server/index.js:105`). Result: **3170 -> 1471 KiB gzip**, highlighting verified intact in the prerendered HTML (`--shiki-light`/`--shiki-dark` token spans). Cost: `<Playground>` would throw at runtime; unused here.
 
 **5.8 `Intl` persian calendar on workerd.** All pages prerendered in Node at build -> formatting happens off-Worker, safe. If any page ever renders at runtime, verify workerd ICU has the persian calendar + `fa-IR` digits. Test in `opennextjs-cloudflare preview`, never `next dev` — different runtime.
 

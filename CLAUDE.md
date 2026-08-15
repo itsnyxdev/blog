@@ -11,9 +11,13 @@ npm run dev     # dev server (Turbopack default in Next 16) at :3000
 npm run build   # production build
 npm run start   # serve the production build
 npm run lint    # eslint (flat config, no args needed — `eslint`, not `next lint`)
+npm run preview # opennextjs-cloudflare build + local workerd preview
+npm run deploy  # opennextjs-cloudflare build + deploy to Cloudflare
 ```
 
 No test runner is configured.
+
+`preview` is the only local runtime that matches production (workerd, not Node) — check `Intl` and bundle problems there, never in `next dev`.
 
 ## Stack versions
 
@@ -23,7 +27,7 @@ Do not write Next.js code from training memory — see `@AGENTS.md`. Version-pin
 
 ## Current state
 
-A working two-post Persian (RTL) blog on `nextra-theme-blog`. Deployment to Cloudflare Workers is planned but not wired up (no `open-next.config.ts` / `wrangler.jsonc` yet). Full design rationale, risks and milestones: `.claude/plan/minimal-persian-nextra-blog.md`.
+A working two-post Persian (RTL) blog on `nextra-theme-blog`, wired for Cloudflare Workers via `@opennextjs/cloudflare` (`open-next.config.ts` + `wrangler.jsonc`, Worker name `nyx-blog`). Not deployed yet — `npm run deploy` is the only remaining step. Full design rationale, risks and milestones: `.claude/plan/minimal-persian-nextra-blog.md`.
 
 Layout of the moving parts:
 
@@ -47,7 +51,14 @@ Code must be pinned back to LTR — `globals.css` does this for `pre`/`code`/`kb
 - **Globally typed route props.** `app/layout.tsx` uses `LayoutProps<"/">` — a generated global type keyed by route, not a hand-written `{ children: React.ReactNode }`. Types come from `.next/types/**` and `.next/dev/types/**`, both in `tsconfig.json` `include`. Use `PageProps<"/route">` / `LayoutProps<"/route">` for new routes; run a build or dev server if the type is missing.
 - `next-env.d.ts` is gitignored and regenerated — never edit or commit it.
 
-## Styling
+## Cloudflare Workers
+
+`@opennextjs/cloudflare` 1.20.2 (Next 16.3.1 is inside its peer range). The adapter sets standalone mode itself, so never add `output: "standalone"`. Edge runtime and Node.js middleware are unsupported — the build hard-exits on Node middleware. All routes are prerendered, so there is no incremental cache: `open-next.config.ts` passes no overrides and `wrangler.jsonc` has no KV/R2/`WORKER_SELF_REFERENCE`. Adding ISR means adding all of those together.
+
+**Do not remove the `shiki` alias in `next.config.ts`.** Nextra force-transpiles `shiki` under Turbopack and `<Playground>` lazily imports the MDX compiler, which loads every bundled grammar — that put 9.76 MB of 14.85 MB into the Worker and pushed it to 3170 KiB gzip, past the 3072 KiB free-plan cap. Aliasing `shiki` to `lib/shiki-runtime-stub.mjs` cuts it to 1471 KiB. Highlighting is unaffected because it runs in the MDX loader at build time, which resolves `shiki` through Node rather than the bundler. The tradeoff is that `<Playground>` throws at runtime.
+
+Check the real size with `npx wrangler deploy --dry-run --outdir /tmp/x` (prints gzip total, publishes nothing). To attribute bytes, read `.open-next/server-functions/default/handler.mjs.meta.json` — it is an esbuild metafile.
+
 
 Tailwind v4, CSS-first: there is no `tailwind.config.*` — design tokens go in `app/globals.css` under `@theme inline`, not a JS config. PostCSS runs only `@tailwindcss/postcss`.
 
